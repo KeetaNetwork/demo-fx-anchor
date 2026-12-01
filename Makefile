@@ -65,8 +65,8 @@ dist/cloud: dist/cloud/.done
 	@touch dist/cloud
 
 # Final distribution target
-dist/.done: dist/api dist/cloud utils/make-package-info
-	cp package-lock.json dist/
+dist/.done: dist/api dist/cloud utils/make-package-info README.md
+	cp package-lock.json README.md dist/
 	./utils/make-package-info . dist/
 	@touch dist/.done
 

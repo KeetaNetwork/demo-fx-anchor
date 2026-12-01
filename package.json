@@ -1,9 +1,30 @@
 {
 	"name": "@keetanetwork/demo-fx-anchor",
 	"version": "0.0.6",
-	"description": "A demo FX anchor for Keeta Network",
+	"description": "Demo FX (foreign exchange) Anchor for Keeta Network: an example service that quotes and performs token and currency conversions, built on @keetanetwork/anchor.",
+	"keywords": [
+		"keeta",
+		"keeta-network",
+		"keetanet",
+		"anchor",
+		"fx",
+		"fx-anchor",
+		"foreign-exchange",
+		"currency-conversion",
+		"blockchain",
+		"payments",
+		"example",
+		"typescript"
+	],
 	"author": "Keeta, Inc",
-	"repository": "https://github.com/keetanetwork/demo-fx-anchor.git",
+	"homepage": "https://github.com/KeetaNetwork/demo-fx-anchor#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/KeetaNetwork/demo-fx-anchor.git"
+	},
+	"bugs": {
+		"url": "https://github.com/KeetaNetwork/demo-fx-anchor/issues"
+	},
 	"type": "module",
 	"private": true,
 	"scripts": {

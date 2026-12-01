@@ -1,103 +1,96 @@
-# Demo FX Anchor
+# @keetanetwork/demo-fx-anchor
 
-A demonstration Foreign Exchange (FX) anchor implementation for the Keeta Network that provides currency conversion services between different tokens.
+[![npm version](https://img.shields.io/npm/v/@keetanetwork/demo-fx-anchor.svg)](https://www.npmjs.com/package/@keetanetwork/demo-fx-anchor)
 
-## Overview
+A demo FX (foreign exchange) Anchor for Keeta Network: a small, complete
+example of a service that quotes and performs token and currency conversions
+on the Keeta ledger. It is built on the
+[`@keetanetwork/anchor`](https://www.npmjs.com/package/@keetanetwork/anchor)
+server SDK and is the starting point for writing your own FX Anchor.
 
-This project implements an FX Anchor server that handles foreign exchange conversion requests between various currencies on the Keeta Network. It demonstrates how to build a compliant anchor service that can provide conversion rates, process exchange requests, and integrate with the Keeta Network infrastructure.
-
-## Architecture
-
-The project is organized as a monorepo with the following structure:
-
--   **`apps/api`** - Core FX anchor server implementation
-
-    -   Express-based HTTP server that implements the Keeta FX Anchor protocol
-    -   Exchange rate calculation and conversion logic
-    -   Token information retrieval from the Keeta Network
-
--   **`apps/cloud`** - Infrastructure as Code using Pulumi
-
-    -   GCP Cloud Run deployment configuration
-    -   Docker image build and registry management
-    -   Load balancing and SSL certificate configuration
-
--   **`deployment`** - Deployment scripts and configuration
-    -   Pulumi stack configurations
-    -   Environment-specific settings
+FX Anchors let any Keeta Network wallet or application convert between
+assets (for example KTA to USD) by asking every available provider for a
+quote and taking the best one. Read the
+[Anchors overview](https://docs.keeta.com/anchors/overview) and
+[FX Anchors](https://docs.keeta.com/anchors/anchor-types/fx-foreign-exchange) for the concepts.
 
 ## Features
 
--   **Affinity-based Conversions**: Supports both "from" and "to" currency affinity modes
--   **Precision Handling**: Properly converts amounts between tokens with different precision
--   **Zero-fee Demo Mode**: Configured with zero network and processing fees for demonstration purposes
--   **Cloud-Ready**: Includes Docker containerization and GCP Cloud Run deployment
--   **Comprehensive Testing**: Includes unit tests for core conversion logic
+- **FX Anchor HTTP server** using `KeetaNetFXAnchorHTTPServer` from
+  `@keetanetwork/anchor`: signed quotes, request validation and resolver
+  metadata come from the SDK.
+- **Conversion logic in one file** (`apps/api/src/app.ts`): replace the
+  example rate table with your own pricing source.
+- **Both affinities**: the amount can be what the user sends (`from`) or what
+  they receive (`to`).
+- **Precision handling** between tokens with different decimal places.
+- **Zero fees** for demonstration.
+- **Deployable** to Google Cloud Run with Pulumi, through
+  [`@keetanetwork/pulumi-components`](https://www.npmjs.com/package/@keetanetwork/pulumi-components).
 
-## Prerequisites
+## Quick start
 
--   **Node.js**: v24.22.2 (see `.nvmrc`)
--   **npm**: Latest version
-
-## Installation
+Requires Node.js 24.22.2 (see `.nvmrc`).
 
 ```bash
-# Install dependencies
-make install
-
-# Build the project
-make
+git clone https://github.com/KeetaNetwork/demo-fx-anchor.git
+cd demo-fx-anchor
+export APP_SEED="<seed of a Keeta test network account>"
+make do-dev-server
 ```
+
+The server connects to the Keeta test network and listens on port 8080.
 
 ## Configuration
 
-The server requires the following environment variables:
-
 | Variable        | Description                               | Required | Default |
 | --------------- | ----------------------------------------- | -------- | ------- |
-| `APP_SEED`      | Seed phrase for the Keeta Network account | Yes      | -       |
+| `APP_SEED`      | Seed of the Keeta Network account that signs quotes and holds the liquidity | Yes | - |
 | `PORT`          | HTTP server port                          | No       | `8080`  |
-| `APP_LOG_LEVEL` | Logging level (DEBUG, INFO, WARN, ERROR)  | No       | `WARN`  |
+| `APP_LOG_LEVEL` | Logging level (`DEBUG`, `INFO`, `WARN`, `ERROR`) | No | `WARN` |
 
-### Example Configuration
+## Using it from an application
 
-```bash
-export APP_SEED="your-seed-phrase-here"
-export PORT=8080
-export APP_LOG_LEVEL=DEBUG
+Applications reach FX Anchors through the FX client in
+`@keetanetwork/anchor`, which finds providers through the Keeta Network
+resolver:
+
+```ts
+import * as KeetaAnchor from '@keetanetwork/anchor';
+
+const fxClient = new KeetaAnchor.FX.Client(userClient);
+const quotes = await fxClient.getQuotes({
+	from: userClient.baseToken.publicKeyString.get(), // KTA
+	to: 'USD',
+	amount: 1_000_000n, // in the smallest unit of the `from` token
+	affinity: 'from'
+});
+await quotes?.[0]?.createExchange();
 ```
 
-## Usage
+A runnable client for this anchor on the test network is in
+[keetanet-examples](https://github.com/KeetaNetwork/keetanet-examples/blob/main/src/anchor/fx-client.ts).
 
-### Development Mode
+## Architecture
 
-Start the development server with hot-reload:
+- **`apps/api`**: the FX Anchor server (exchange rate logic, token information
+  from the Keeta Network, HTTP server).
+- **`apps/cloud`**: infrastructure as code with Pulumi (Cloud Run service,
+  image build and registry, load balancer and certificate).
+- **`deployment`**: Pulumi stack configuration.
 
-```bash
-npm run dev
-```
-
-The server will start on port 8080 (or the port specified in the `PORT` environment variable).
-
-### Production Build
-
-Build the project for production:
-
-```bash
-make
-```
-
-### Running Tests
-
-Execute the test suite:
-
-```bash
-make test
-```
+The published npm package contains the built `api` and `cloud` apps, so a
+Pulumi program can deploy the anchor without building it.
 
 ## Development
 
-### Project Structure
+```bash
+make            # build into dist/
+make test       # run the tests
+make do-npm-pack
+```
+
+### Project structure
 
 ```
 demo-fx-anchor/
@@ -121,9 +114,7 @@ demo-fx-anchor/
 └── package.json                # Project metadata
 ```
 
-### Key Implementation Details
-
-#### Exchange Rate Calculation
+### How the rates work
 
 The anchor uses an example USD-based rate table for all conversions.
 The example rates use the token name for matching, however in production usage, using the token publicKeyString would be more reliable
@@ -136,14 +127,17 @@ When converting between two non-USD currencies:
 
 See `apps/api/src/utils/rates.ts` for the implementation.  For real-time rates, an integration with an external source would be required.
 
-#### Affinity Modes
+#### Affinity modes
 
 -   **From affinity**: The `amount` represents the source currency, and the server calculates the destination amount
 -   **To affinity**: The `amount` represents the destination currency, and the server calculates the source amount
 
+## Related packages
+
+- [`@keetanetwork/anchor`](https://www.npmjs.com/package/@keetanetwork/anchor): the Keeta Network Anchor SDK (clients and servers)
+- [`@keetanetwork/keetanet-client`](https://www.npmjs.com/package/@keetanetwork/keetanet-client): the KeetaNet SDK for accounts and the ledger
+- [`@keetanetwork/pulumi-components`](https://www.npmjs.com/package/@keetanetwork/pulumi-components): Pulumi components used to deploy it
+
 ## Support
 
-For issues or questions:
-
--   GitHub: [https://github.com/keetanetwork/demo-fx-anchor](https://github.com/keetanetwork/demo-fx-anchor)
--   Author: Keeta, Inc
+Open an issue at [github.com/KeetaNetwork/demo-fx-anchor](https://github.com/KeetaNetwork/demo-fx-anchor/issues), or read the [Keeta Network docs](https://docs.keeta.com).

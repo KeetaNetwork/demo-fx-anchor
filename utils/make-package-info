@@ -9,5 +9,5 @@ fi
 
 # Update "package.json" file
 jq --tab -M '
-	del(.main, .scripts, .engines, .directories, .homepage, .oldDependencies, .repository, .private)
+	del(.main, .scripts, .engines, .directories, .oldDependencies, .private)
 ' < "${inDir}/package.json" > "${outDir}/package.json"

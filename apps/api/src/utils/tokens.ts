@@ -18,7 +18,7 @@ export type SupportedTokens = ReadonlyMap<string, TokenInfo>;
 
 type NetworkAlias = InstanceType<typeof Anchor.KeetaNet.UserClient>['config']['networkAlias'];
 
-const networkTokens: { [network in NetworkAlias]?: { [publicKey: string]: TokenInfo } } = {
+const networkTokens: { [network in NetworkAlias]?: { [publicKey: string]: TokenInfo }} = {
 	test: {
 		// KTA (base token)
 		'keeta_anyiff4v34alvumupagmdyosydeq24lc4def5mrpmmyhx3j6vj2uucckeqn52': { currencyCode: 'KTA', decimalPlaces: 18 },

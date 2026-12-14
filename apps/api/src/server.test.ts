@@ -1,7 +1,7 @@
 import { describe, expect, afterEach, it } from 'vitest';
 import { Log as Logger } from '@keetanetwork/anchor/lib/log';
 import { LogTargetConsole } from '@keetanetwork/anchor/lib/log/target_console';
-import { expectNonNullable, setup, setupResolver, supportedTestTokens } from './utils/testing';
+import { expectNonNullable, expectUserError, setup, setupResolver, supportedTestTokens } from './utils/testing';
 import { createServer } from './server';
 import { createFXHandler, QUOTE_MAX_AGE_MS } from './app';
 import * as Anchor from "@keetanetwork/anchor";
@@ -214,8 +214,9 @@ describe('Server', async () => {
 			}
 
 			const nonToken = KeetaNet.lib.Account.fromSeed(KeetaNet.lib.Account.generateRandomSeed(), 0).publicKeyString.get();
-			const request = { from: nonToken, to: eur, amount: "100", affinity: "from" } as unknown as Parameters<typeof handler.getConversionRateAndFee>[0];
-			await expect(handler.getConversionRateAndFee(request, { purpose: 'estimate' })).rejects.toThrow(/"from"/);
+			// The request type only admits token keys, so pass it the way untyped JSON would arrive
+			const request = { from: nonToken, to: eur, amount: "100", affinity: "from" };
+			await expect(Reflect.apply(handler.getConversionRateAndFee, handler, [request, { purpose: 'estimate' }])).rejects.toThrow(/"from"/);
 		});
 
 		for (const test of cases) {
@@ -225,9 +226,7 @@ describe('Server', async () => {
 					headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
 					body: JSON.stringify({ request: test.request })
 				});
-				expect(response.status).toBe(400);
-				const body: unknown = await response.json();
-				expect(body).toMatchObject({ ok: false, error: expect.stringMatching(test.error) });
+				await expectUserError(response, test.error);
 			});
 		}
 
@@ -237,9 +236,7 @@ describe('Server', async () => {
 				headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
 				body: JSON.stringify({ request: { from: tokens.UNLISTED_BTC.publicKeyString.get(), to: usd, amount: "100000000", affinity: "from" }})
 			});
-			expect(response.status).toBe(400);
-			const body: unknown = await response.json();
-			expect(body).toMatchObject({ ok: false, error: expect.stringMatching(/Token in "from" is not supported/) });
+			await expectUserError(response, /Token in "from" is not supported/);
 		});
 	});
 

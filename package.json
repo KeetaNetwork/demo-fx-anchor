@@ -28,6 +28,7 @@
 	"type": "module",
 	"private": true,
 	"scripts": {
+		"eslint": "eslint",
 		"tsc": "tsc",
 		"test": "make test",
 		"make:all": "make all",
@@ -41,6 +42,8 @@
 		"make:help": "make help"
 	},
 	"devDependencies": {
+		"@keetanetwork/eslint-config-typescript": "1.4.10",
+		"eslint": "9.13.0",
 		"tsx": "4.20.6",
 		"typescript": "5.6.3"
 	},

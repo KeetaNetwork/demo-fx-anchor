@@ -103,7 +103,6 @@ demo-fx-anchor/
 │   │       ├── Dockerfile      # Container configuration
 │   │       └── utils/          # Utility functions
 │   │           ├── config.ts   # Environment configuration
-│   │           ├── network.ts  # Network utilities
 │   │           ├── rates.ts    # Exchange rate logic
 │   │           └── tokens.ts   # Supported tokens, by address
 │   └── cloud/                  # Pulumi infrastructure

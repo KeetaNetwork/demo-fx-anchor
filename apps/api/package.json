@@ -2,7 +2,6 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"eslint": "eslint",
 		"tsc": "tsc",
 		"tsup": "tsup",
 		"dev": "make do-dev-server",

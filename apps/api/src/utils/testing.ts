@@ -225,3 +225,17 @@ export async function setupResolver(baseURL: string, fxUserClient: InstanceType<
 export function expectNonNullable<T>(value: T): asserts value is NonNullable<T> {
 	expect(value).not.toBeNull()
 }
+
+/**
+ * Check that a response is the anchor's 400 user error, with a message matching the pattern.
+ */
+export async function expectUserError(response: Response, pattern: RegExp): Promise<void> {
+	expect(response.status).toBe(400);
+	const body: unknown = await response.json();
+	if (typeof body !== 'object' || body === null || !('ok' in body) || !('error' in body) || typeof body.error !== 'string') {
+		throw(new Error(`Unexpected error response: ${JSON.stringify(body)}`));
+	}
+
+	expect(body.ok).toBe(false);
+	expect(body.error).toMatch(pattern);
+}

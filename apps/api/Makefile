@@ -19,9 +19,6 @@ test: node_modules
 do-dev-server: node_modules
 	npx tsx watch src/main.ts
 
-do-lint: node_modules
-	npm run eslint -- --config .eslint.config.mjs src
-
 node_modules/.done: Makefile package.json package-lock.json
 	rm -rf node_modules
 	npm clean-install
@@ -49,4 +46,4 @@ clean:
 distclean: clean
 	rm -rf node_modules
 
-.PHONY: all help test do-dev-server do-lint clean distclean
+.PHONY: all help test do-dev-server clean distclean

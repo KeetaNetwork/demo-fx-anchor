@@ -10,6 +10,7 @@ help:
 	@echo "  dist          - Builds the project"
 	@echo "  test          - Runs the test suite"
 	@echo "  do-dev-server - Runs a development environment and launches an HTTP server"
+	@echo "  do-lint       - Runs eslint on the project source"
 	@echo "  do-npm-pack   - Builds the project and creates a tarball"
 	@echo "  clean         - Removes build artifacts"
 	@echo "  distclean     - Removes all build artifacts and dependencies"
@@ -21,8 +22,8 @@ do-dev-server: node_modules
 	./utils/start-dev-server.ts
 
 do-lint: node_modules
-	@echo 'not implemented'
-	@exit 1
+	$(MAKE) -C apps/api node_modules
+	npm run eslint -- --config .eslint.config.mjs
 
 # 
 # Dependencies

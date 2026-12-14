@@ -24,6 +24,8 @@ quote and taking the best one. Read the
 - **Both affinities**: the amount can be what the user sends (`from`) or what
   they receive (`to`).
 - **Precision handling** between tokens with different decimal places.
+- **Signed service metadata** at `GET /serviceMetadata`, which a resolver
+  can link to instead of copying the anchor's entry.
 - **Zero fees** for demonstration.
 - **Deployable** to Google Cloud Run with Pulumi, through
   [`@keetanetwork/pulumi-components`](https://www.npmjs.com/package/@keetanetwork/pulumi-components).
@@ -47,6 +49,7 @@ The server connects to the Keeta test network and listens on port 8080.
 | --------------- | ----------------------------------------- | -------- | ------- |
 | `APP_SEED`      | Seed of the Keeta Network account that signs quotes and holds the liquidity | Yes | - |
 | `PORT`          | HTTP server port                          | No       | `8080`  |
+| `APP_URL`       | Public base URL of the server, used for the operation URLs in its service metadata | No | the local listening address |
 | `APP_LOG_LEVEL` | Logging level (`DEBUG`, `INFO`, `WARN`, `ERROR`) | No | `WARN` |
 
 ## Using it from an application
@@ -103,8 +106,8 @@ demo-fx-anchor/
 │   │       ├── Dockerfile      # Container configuration
 │   │       └── utils/          # Utility functions
 │   │           ├── config.ts   # Environment configuration
-│   │           ├── network.ts  # Network utilities
-│   │           └── rates.ts    # Exchange rate logic
+│   │           ├── rates.ts    # Exchange rate logic
+│   │           └── tokens.ts   # Supported tokens, by address
 │   └── cloud/                  # Pulumi infrastructure
 │       └── index.ts            # GCP deployment config
 ├── deployment/                 # Deployment configuration
@@ -117,7 +120,18 @@ demo-fx-anchor/
 ### How the rates work
 
 The anchor uses an example USD-based rate table for all conversions.
-The example rates use the token name for matching, however in production usage, using the token publicKeyString would be more reliable
+
+Tokens are matched by address, never by their on-chain name: anyone can
+create a token and call it "BTC". `apps/api/src/utils/tokens.ts` lists the
+token addresses the anchor prices on each network, with the rate table code
+and decimal places of each. A request for any other token is refused, and the
+service metadata advertises only the listed tokens. Add a token there to
+price it. The handler also refuses a request whose amount is not a positive
+integer or whose `from` and `to` are the same token, since the SDK does not
+check these.
+
+Quotes are valid for 60 seconds from when the anchor signs them;
+`createExchange` refuses an older quote.
 
 When converting between two non-USD currencies:
 

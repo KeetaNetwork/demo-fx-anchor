@@ -2,6 +2,7 @@ import { KeetaNet } from "@keetanetwork/anchor";
 import * as Anchor from "@keetanetwork/anchor";
 import type { Logger } from '@keetanetwork/anchor/lib/log';
 import { expect } from "vitest";
+import type { SupportedTokens } from "./tokens";
 
 export type KeetaNetAccount = InstanceType<typeof KeetaNet.lib.Account>;
 export type KeetaNetAccountKeyedAccount = NonNullable<Parameters<typeof KeetaNet.UserClient.fromNetwork>[1]>;
@@ -82,7 +83,9 @@ export async function setup(logger?: Logger): Promise<{
 		'$KTA': KeetaNetAccountTOKEN,
 		'$BTC': KeetaNetAccountTOKEN,
 		// Minted under a name the rate table does not list
-		JPY: KeetaNetAccountTOKEN
+		JPY: KeetaNetAccountTOKEN,
+		// Named "BTC" on chain but not in the anchor's token list
+		UNLISTED_BTC: KeetaNetAccountTOKEN
 	}
 }> {
 	/**
@@ -105,8 +108,8 @@ export async function setup(logger?: Logger): Promise<{
 	logger?.log(logOptions, "lpAccount", lpAccount.publicKeyString.get());
 	const lpUserClient = KeetaNet.UserClient.fromNetwork('test', lpAccount);
 
-	// Send tokens for Fees 1_000000000 (balance = 9_000000000)
-	await fxUserClient.send(lpAccount, 1_000000000n, fxUserClient.baseToken);
+	// Send a tenth of the faucet KTA for fees, whatever the base token's decimal places
+	await fxUserClient.send(lpAccount, await fxUserClient.balance(fxUserClient.baseToken) / 10n, fxUserClient.baseToken);
 
 	// Create tokens
 	const createTokensBuilder = lpUserClient.initBuilder();
@@ -115,6 +118,7 @@ export async function setup(logger?: Logger): Promise<{
 	const currencyKTA = await buildTokenBlocks(createTokensBuilder, 9, 1_000_000_000_000_000000000n, "KTA"); // 1,000,000,000,000.000000000
 	const currencyBTC = await buildTokenBlocks(createTokensBuilder, 8, 1_000_00000000n, "BTC"); // 1,000.00000000
 	const currencyJPY = await buildTokenBlocks(createTokensBuilder, 0, 1_000_000_000n, "JPY"); // 1,000,000,000
+	const currencyUnlistedBTC = await buildTokenBlocks(createTokensBuilder, 8, 1_000_00000000n, "BTC"); // 1,000.00000000
 	await lpUserClient.publishBuilder(createTokensBuilder);
 
 	// Send tokens to FX account
@@ -137,9 +141,24 @@ export async function setup(logger?: Logger): Promise<{
 			EUR: currencyEUR,
 			'$KTA': currencyKTA,
 			'$BTC': currencyBTC,
-			JPY: currencyJPY
+			JPY: currencyJPY,
+			UNLISTED_BTC: currencyUnlistedBTC
 		}
 	});
+}
+
+/**
+ * The anchor's token list for the tokens created by setup(), keyed by address.
+ * UNLISTED_BTC is left out on purpose.
+ */
+export function supportedTestTokens(tokens: Awaited<ReturnType<typeof setup>>['tokens']): SupportedTokens {
+	return(new Map([
+		[tokens.USD.publicKeyString.get(), { currencyCode: 'USD', decimalPlaces: 2 }],
+		[tokens.EUR.publicKeyString.get(), { currencyCode: 'EUR', decimalPlaces: 2 }],
+		[tokens.$KTA.publicKeyString.get(), { currencyCode: 'KTA', decimalPlaces: 9 }],
+		[tokens.$BTC.publicKeyString.get(), { currencyCode: 'BTC', decimalPlaces: 8 }],
+		[tokens.JPY.publicKeyString.get(), { currencyCode: 'JPY', decimalPlaces: 0 }]
+	]));
 }
 
 export async function setupResolver(baseURL: string, fxUserClient: InstanceType<typeof Anchor.KeetaNet.UserClient>, tokens: Awaited<ReturnType<typeof setup>>['tokens'], logger?: Logger): Promise<{
@@ -154,8 +173,8 @@ export async function setupResolver(baseURL: string, fxUserClient: InstanceType<
 	logger?.log(logOptions, "resolverAccount", resolverAccount.publicKeyString.get());
 	const resolverUserClient = KeetaNet.UserClient.fromNetwork('test', resolverAccount)
 
-	// Send tokens for Fees 1_000000000 (balance = 8_000000000)
-	await fxUserClient.send(resolverAccount, 1_000000000n, fxUserClient.baseToken);
+	// Send a tenth of the remaining KTA for fees
+	await fxUserClient.send(resolverAccount, await fxUserClient.balance(fxUserClient.baseToken) / 10n, fxUserClient.baseToken);
 
 	await resolverUserClient.setInfo({
 		description: 'FX Anchor Test Root',
@@ -205,4 +224,18 @@ export async function setupResolver(baseURL: string, fxUserClient: InstanceType<
 
 export function expectNonNullable<T>(value: T): asserts value is NonNullable<T> {
 	expect(value).not.toBeNull()
+}
+
+/**
+ * Check that a response is the anchor's 400 user error, with a message matching the pattern.
+ */
+export async function expectUserError(response: Response, pattern: RegExp): Promise<void> {
+	expect(response.status).toBe(400);
+	const body: unknown = await response.json();
+	if (typeof body !== 'object' || body === null || !('ok' in body) || !('error' in body) || typeof body.error !== 'string') {
+		throw(new Error(`Unexpected error response: ${JSON.stringify(body)}`));
+	}
+
+	expect(body.ok).toBe(false);
+	expect(body.error).toMatch(pattern);
 }

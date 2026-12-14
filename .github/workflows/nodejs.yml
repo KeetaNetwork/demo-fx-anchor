@@ -33,4 +33,7 @@ jobs:
           cache: 'npm'
 
       - name: Run Lint
+        run: make do-lint
+
+      - name: Run Tests
         run: make test

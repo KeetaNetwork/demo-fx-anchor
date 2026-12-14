@@ -13,13 +13,11 @@ help:
 	@echo "  distclean     - Removes all build artifacts and dependencies"
 
 test: node_modules
+	npm run tsc -- --noEmit
 	npm run vitest -- --run
 
 do-dev-server: node_modules
 	npx tsx watch src/main.ts
-
-do-lint: node_modules
-	npm run eslint -- --config .eslint.config.mjs src
 
 node_modules/.done: Makefile package.json package-lock.json
 	rm -rf node_modules
@@ -48,4 +46,4 @@ clean:
 distclean: clean
 	rm -rf node_modules
 
-.PHONY: all help test do-dev-server do-lint clean distclean
+.PHONY: all help test do-dev-server clean distclean

@@ -57,7 +57,7 @@ describe("Rates", () => {
 		const rateUSD2BTC = await getExchangeRate("USD", "BTC")
 		expect(rateUSD2BTC.rate).toBe(0.00000797819973)
 		const rateBTC2USD = await getExchangeRate("BTC", "USD")
-		expect(rateBTC2USD.rate).toBe(125341.559981226491556)
+		expect(rateBTC2USD.rate).toBe(125341.55998122648)
 
 		// Using from precision of 2 to precision of 8
 		expect(calculateConvertedAmount(10_00n, rateUSD2BTC.rate, 2, 8)).toBe(7978n) // 10 -> 0.00007978

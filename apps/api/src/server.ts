@@ -3,7 +3,8 @@ import { KeetaNetFXAnchorHTTPServer } from "@keetanetwork/anchor/services/fx/ser
 
 import type * as Anchor from "@keetanetwork/anchor";
 import { createFXHandler } from "./app";
-import { getTokenInfo } from "./utils/network";
+import type { SupportedTokens } from "./utils/tokens";
+import { getNetworkTokens } from "./utils/tokens";
 
 /**
  * Configuration interface for creating a KeetaNet FX Anchor server.
@@ -14,10 +15,12 @@ import { getTokenInfo } from "./utils/network";
  * @property userClient - KeetaNet UserClient instance for network interactions and token operations
  * @property port - Port number on which the HTTP server will listen (inherited from KeetaAnchorFXServerConfig)
  * @property logger - Optional logger instance for debugging and server operation logs (inherited from KeetaAnchorFXServerConfig)
+ * @property tokens - Tokens to price, keyed by token public key. Defaults to the list for the userClient's network
  */
 export interface ServerConfig extends Pick<KeetaAnchorFXServerConfig, 'port' | 'logger'> {
 	account: NonNullable<Parameters<typeof Anchor.KeetaNet.UserClient.fromNetwork>[1]>,
-	userClient: InstanceType<typeof Anchor.KeetaNet.UserClient>
+	userClient: InstanceType<typeof Anchor.KeetaNet.UserClient>,
+	tokens?: SupportedTokens
 }
 
 /**
@@ -31,6 +34,7 @@ export interface ServerConfig extends Pick<KeetaAnchorFXServerConfig, 'port' | '
  * @param config.userClient - Client instance for interacting with the KeetaNet network
  * @param config.port - Port number on which the HTTP server will listen
  * @param config.logger - Optional logger instance for debugging and logging server operations
+ * @param config.tokens - Tokens to price, keyed by token public key (defaults to the list for the userClient's network)
  * @returns A promise that resolves to the initialized and started KeetaNetFXAnchorHTTPServer instance
  *
  * @example
@@ -43,9 +47,9 @@ export interface ServerConfig extends Pick<KeetaAnchorFXServerConfig, 'port' | '
  * });
  * ```
  */
-export async function createServer({ account, userClient, port, logger }: ServerConfig) {
-	// Get base token info
-	const baseTokenInfo = await getTokenInfo(userClient, userClient.baseToken)
+export async function createServer({ account, userClient, port, logger, tokens }: ServerConfig) {
+	// Only these tokens are priced, matched by address
+	const supportedTokens = tokens ?? getNetworkTokens(userClient.config.networkAlias)
 
 	// Set up the FX Anchor HTTP server
 	const server = new KeetaNetFXAnchorHTTPServer({
@@ -54,7 +58,7 @@ export async function createServer({ account, userClient, port, logger }: Server
 		quoteSigner: account,
 		port,
 		logger,
-		fx: createFXHandler({ userClient, logger, account, baseTokenInfo })
+		fx: createFXHandler({ userClient, logger, account, tokens: supportedTokens })
 	})
 
 	// Start the server

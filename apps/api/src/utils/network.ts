@@ -1,36 +1,5 @@
 import type * as Anchor from "@keetanetwork/anchor";
 
-export interface TokenInfo {
-	currencyCode: string
-	decimalPlaces: number
-}
-const tokensMemCache = new Map<string, TokenInfo>();
-
-export function getTokenDecimals(metadata: string): number {
-	const tokenMetadata: unknown = JSON.parse(Buffer.from(metadata, 'base64').toString());
-	if (tokenMetadata && typeof tokenMetadata === 'object' && 'decimalPlaces' in tokenMetadata && typeof tokenMetadata.decimalPlaces === 'number') {
-		return(tokenMetadata.decimalPlaces)
-	}
-	return(0);
-}
-
-export async function getTokenInfo(userClient: InstanceType<typeof Anchor.KeetaNet.UserClient>, account: InstanceType<typeof Anchor.KeetaNet.lib.Account>) {
-	const publicKey = account.publicKeyString.get()
-	const cached = tokensMemCache.get(publicKey)
-	if (cached) {
-		return(cached)
-	}
-
-	const { info } = await userClient.client.getAccountInfo(account)
-	const tokenInfo = {
-		currencyCode: info.name.length > 0 ? info.name : info.description.toUpperCase(),
-		decimalPlaces: getTokenDecimals(info.metadata)
-	} satisfies TokenInfo
-
-	tokensMemCache.set(publicKey, tokenInfo)
-	return(tokenInfo)
-}
-
 /**
  * Get balance of a token and cache it for a short period or until the app request to clear it.
  */

@@ -1,8 +1,7 @@
 import * as Anchor from "@keetanetwork/anchor";
 import { KeetaAnchorUserError } from "@keetanetwork/anchor/lib/error";
-import type { KeetaAnchorFXServerConfig } from "@keetanetwork/anchor/services/fx/server";
-import type { TokenInfo } from "./utils/network";
-import { getTokenInfo } from "./utils/network";
+import type { KeetaAnchorFXServerConfig, ValidateQuoteArguments } from "@keetanetwork/anchor/services/fx/server";
+import type { SupportedTokens, TokenInfo } from "./utils/tokens";
 import { calculateConvertedAmount, getExchangeRate } from "./utils/rates";
 import type { ServerConfig } from "./server";
 
@@ -18,6 +17,40 @@ function parseTokenPublicKey(publicKey: string, field: string) {
 	} catch {
 		throw(new KeetaAnchorUserError(`Invalid token public key in "${field}"`));
 	}
+}
+
+/**
+ * Look up a token this anchor prices, by its public key only.
+ */
+function getSupportedToken(tokens: SupportedTokens, token: ReturnType<typeof parseTokenPublicKey>, field: string): TokenInfo {
+	const info = tokens.get(token.publicKeyString.get());
+	if (info === undefined) {
+		throw(new KeetaAnchorUserError(`Token in "${field}" is not supported by this anchor`));
+	}
+
+	return(info);
+}
+
+/**
+ * How long a quote stays valid, counted from when the anchor signed it.
+ */
+export const QUOTE_MAX_AGE_MS = 60 * 1000;
+
+/**
+ * Accept a quote only while it is younger than QUOTE_MAX_AGE_MS. The SDK
+ * itself accepts a signed quote for up to 5 minutes.
+ */
+function isQuoteFresh(quote: ValidateQuoteArguments): boolean {
+	if (quote.signed === undefined) {
+		return(false);
+	}
+
+	const signedAt = new Date(quote.signed.timestamp).valueOf();
+	if (Number.isNaN(signedAt)) {
+		return(false);
+	}
+
+	return(Date.now() - signedAt <= QUOTE_MAX_AGE_MS);
 }
 
 /**
@@ -39,33 +72,39 @@ function parseAmount(amount: string) {
 }
 
 interface FXHandlerProps extends Pick<ServerConfig, 'userClient' | 'logger' | 'account'> {
-	baseTokenInfo: TokenInfo
+	/**
+	 * Tokens the anchor prices, keyed by token public key
+	 */
+	tokens: SupportedTokens
 }
 
-export function createFXHandler({ userClient, logger, account }: FXHandlerProps): KeetaAnchorFXServerConfig['fx'] {
+export function createFXHandler({ userClient, logger, account, tokens }: FXHandlerProps): KeetaAnchorFXServerConfig['fx'] {
+	const tokenPublicKeys = [...tokens.keys()].map(function(publicKey) {
+		return(KeetaNet.lib.Account.fromPublicKeyString(publicKey).assertKeyType(KeetaNet.lib.Account.AccountKeyAlgorithm.TOKEN).publicKeyString.get());
+	});
 
 	return({
+		from: [{
+			currencyCodes: tokenPublicKeys,
+			to: tokenPublicKeys
+		}],
+		validateQuote: isQuoteFresh,
 		getConversionRateAndFee: async function(request) {
 			logger?.debug("Request received", request);
 
 			const amount = parseAmount(request.amount);
-			const fromToken = parseTokenPublicKey(request.from, 'from');
-			const toToken = parseTokenPublicKey(request.to, 'to');
+			/**
+			 * Look up both tokens by address in the list of supported tokens
+			 */
+			const fromTokenInfo = getSupportedToken(tokens, parseTokenPublicKey(request.from, 'from'), 'from');
+			const toTokenInfo = getSupportedToken(tokens, parseTokenPublicKey(request.to, 'to'), 'to');
 
 			/**
 			 * Select which is the "affinity" token and which is the "converted" token.
 			 * This is important to use the right decimalPlaces
 			 */
-			const affinityToken = request.affinity === 'from' ? fromToken : toToken
-			const convertedToken = request.affinity === 'from' ? toToken : fromToken
-
-			/**
-			 * Look up the token information for both currencies
-			 */
-			const [affinityTokenInfo, convertedTokenInfo] = await Promise.all([
-				getTokenInfo(userClient, affinityToken),
-				getTokenInfo(userClient, convertedToken)
-			])
+			const affinityTokenInfo = request.affinity === 'from' ? fromTokenInfo : toTokenInfo
+			const convertedTokenInfo = request.affinity === 'from' ? toTokenInfo : fromTokenInfo
 
 			/**
 			 * Calculate converted amount based on affinity

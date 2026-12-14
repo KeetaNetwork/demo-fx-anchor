@@ -10,8 +10,8 @@ export const precision = 16
 export const rateFactor = 10 ** precision
 
 /**
- * For simplicity these exchange rates use the token name
- * For real usage the token publicKeyString should be used as more reliable match
+ * Rates are keyed by currency code. Tokens map to a code by address in
+ * tokens.ts, never by their on-chain name
  */
 const USDRates: ExchangeRate[] = [
 	{

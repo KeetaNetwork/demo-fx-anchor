@@ -1,9 +1,9 @@
 import { describe, expect, afterEach } from 'vitest';
 import { Log as Logger } from '@keetanetwork/anchor/lib/log';
 import { LogTargetConsole } from '@keetanetwork/anchor/lib/log/target_console';
-import { expectNonNullable, setup, setupResolver } from './utils/testing';
+import { expectNonNullable, setup, setupResolver, supportedTestTokens } from './utils/testing';
 import { createServer } from './server';
-import { createFXHandler } from './app';
+import { createFXHandler, QUOTE_MAX_AGE_MS } from './app';
 import * as Anchor from "@keetanetwork/anchor";
 
 const KeetaNet = Anchor.KeetaNet
@@ -20,9 +20,10 @@ describe('Server', async () => {
 
 	// Setup test environment
 	const { fxAccount, fxUserClient, lpUserClient, tokens } = await setup(logger);
+	const supportedTokens = supportedTestTokens(tokens);
 
 	// Setup server
-	const server = await createServer({ account: fxAccount, userClient: fxUserClient, logger })
+	const server = await createServer({ account: fxAccount, userClient: fxUserClient, logger, tokens: supportedTokens })
 
 	// Server URL
 	const baseURL = server.url;
@@ -185,12 +186,15 @@ describe('Server', async () => {
 			// Rejected by the SDK's type check before the handler runs
 			{ title: "truncated from key", request: { from: "keeta_a", to: eur, amount: "1", affinity: "from" }, error: /Validation error on fields from/ },
 			{ title: "non-token from key", request: { from: KeetaNet.lib.Account.fromSeed(KeetaNet.lib.Account.generateRandomSeed(), 0).publicKeyString.get(), to: eur, amount: "1", affinity: "from" }, error: /Validation error on fields from/ },
-			{ title: "currency missing from the rate table", request: { from: tokens.JPY.publicKeyString.get(), to: eur, amount: "100", affinity: "from" }, error: /not supported/ }
+			{ title: "currency missing from the rate table", request: { from: tokens.JPY.publicKeyString.get(), to: eur, amount: "100", affinity: "from" }, error: /Currency not supported: JPY/ },
+			// Named "BTC" on chain, but only listed addresses are priced
+			{ title: "unlisted token named after a listed currency (from)", request: { from: tokens.UNLISTED_BTC.publicKeyString.get(), to: usd, amount: "100000000", affinity: "from" }, error: /Token in "from" is not supported/ },
+			{ title: "unlisted token named after a listed currency (to)", request: { from: usd, to: tokens.UNLISTED_BTC.publicKeyString.get(), amount: "100000000", affinity: "to" }, error: /Token in "to" is not supported/ }
 		] as const;
 
 		// The SDK's type check stops non-token keys before the handler, so check the handler's own guard directly.
 		it("rejects a non-token account key", async () => {
-			const handler = createFXHandler({ userClient: fxUserClient, logger, account: fxAccount, baseTokenInfo: { currencyCode: 'KTA', decimalPlaces: 9 }});
+			const handler = createFXHandler({ userClient: fxUserClient, logger, account: fxAccount, tokens: supportedTokens });
 			if (!('getConversionRateAndFee' in handler)) {
 				throw(new Error('handler is missing getConversionRateAndFee'));
 			}
@@ -212,6 +216,48 @@ describe('Server', async () => {
 				expect(body).toMatchObject({ ok: false, error: expect.stringMatching(test.error) });
 			});
 		}
+
+		it("refuses to quote an unlisted token named after a listed currency", async () => {
+			const response = await fetch(new URL('/api/getQuote', baseURL), {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+				body: JSON.stringify({ request: { from: tokens.UNLISTED_BTC.publicKeyString.get(), to: usd, amount: "100000000", affinity: "from" }})
+			});
+			expect(response.status).toBe(400);
+			const body: unknown = await response.json();
+			expect(body).toMatchObject({ ok: false, error: expect.stringMatching(/Token in "from" is not supported/) });
+		});
+	});
+
+	describe("Quote expiry", ({ sequential: it }) => {
+		const userAccount = KeetaNet.lib.Account.fromSeed(KeetaNet.lib.Account.generateRandomSeed(), 0);
+		const userClient = KeetaNet.UserClient.fromNetwork('test', userAccount);
+		const USER_USD = 1_000_00n; // 1,000.00
+
+		it("Send funds to user account", async () => {
+			await lpUserClient.send(userAccount, USER_USD, tokens.USD, undefined, { account: tokens.USD });
+			expect(await userClient.balance(tokens.USD)).toBe(USER_USD);
+		});
+
+		it(`refuses an exchange for a quote older than ${QUOTE_MAX_AGE_MS / 1000} seconds`, async () => {
+			const fxClient = new Anchor.FX.Client(userClient, { root: resolverAccount });
+			const quotes = await fxClient.getQuotes({ affinity: 'from', amount: 500_00n, from: tokens.USD, to: tokens.EUR });
+			expectNonNullable(quotes);
+			expect(quotes.length).toBe(1);
+			const [quote] = quotes;
+
+			const fxEURBefore = await fxUserClient.balance(tokens.EUR);
+
+			// Let the quote age past the limit in real time
+			await new Promise(function(resolve) { setTimeout(resolve, QUOTE_MAX_AGE_MS + 2_000); });
+
+			await expect(quote.createExchange(undefined, { limits: { minReceive: quote.quote.convertedAmount }})).rejects.toThrow(/Quote validation failed/);
+
+			// Nothing moved on chain
+			expect(await userClient.balance(tokens.USD)).toBe(USER_USD);
+			expect(await userClient.balance(tokens.EUR)).toBe(0n);
+			expect(await fxUserClient.balance(tokens.EUR)).toBe(fxEURBefore);
+		}, QUOTE_MAX_AGE_MS + 60_000);
 	});
 })
 

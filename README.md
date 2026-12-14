@@ -104,7 +104,8 @@ demo-fx-anchor/
 │   │       └── utils/          # Utility functions
 │   │           ├── config.ts   # Environment configuration
 │   │           ├── network.ts  # Network utilities
-│   │           └── rates.ts    # Exchange rate logic
+│   │           ├── rates.ts    # Exchange rate logic
+│   │           └── tokens.ts   # Supported tokens, by address
 │   └── cloud/                  # Pulumi infrastructure
 │       └── index.ts            # GCP deployment config
 ├── deployment/                 # Deployment configuration
@@ -117,7 +118,16 @@ demo-fx-anchor/
 ### How the rates work
 
 The anchor uses an example USD-based rate table for all conversions.
-The example rates use the token name for matching, however in production usage, using the token publicKeyString would be more reliable
+
+Tokens are matched by address, never by their on-chain name: anyone can
+create a token and call it "BTC". `apps/api/src/utils/tokens.ts` lists the
+token addresses the anchor prices on each network, with the rate table code
+and decimal places of each. A request for any other token is refused, and the
+service metadata advertises only the listed tokens. Add a token there to
+price it.
+
+Quotes are valid for 60 seconds from when the anchor signs them;
+`createExchange` refuses an older quote.
 
 When converting between two non-USD currencies:
 

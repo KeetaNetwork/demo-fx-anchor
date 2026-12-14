@@ -1,6 +1,6 @@
 {
 	"name": "@keetanetwork/demo-fx-anchor",
-	"version": "0.0.6",
+	"version": "0.1.0",
 	"description": "Demo FX (foreign exchange) Anchor for Keeta Network: an example service that quotes and performs token and currency conversions, built on @keetanetwork/anchor.",
 	"keywords": [
 		"keeta",

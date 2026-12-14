@@ -84,10 +84,13 @@ export function createFXHandler({ userClient, logger, account, tokens }: FXHandl
 	});
 
 	return({
-		from: [{
-			currencyCodes: tokenPublicKeys,
-			to: tokenPublicKeys
-		}],
+		// Each token converts to every other listed token, never to itself
+		from: tokenPublicKeys.map(function(publicKey) {
+			return({
+				currencyCodes: [publicKey],
+				to: tokenPublicKeys.filter(function(other) { return(other !== publicKey); })
+			});
+		}),
 		validateQuote: isQuoteFresh,
 		getConversionRateAndFee: async function(request) {
 			logger?.debug("Request received", request);
@@ -96,8 +99,14 @@ export function createFXHandler({ userClient, logger, account, tokens }: FXHandl
 			/**
 			 * Look up both tokens by address in the list of supported tokens
 			 */
-			const fromTokenInfo = getSupportedToken(tokens, parseTokenPublicKey(request.from, 'from'), 'from');
-			const toTokenInfo = getSupportedToken(tokens, parseTokenPublicKey(request.to, 'to'), 'to');
+			const fromToken = parseTokenPublicKey(request.from, 'from');
+			const toToken = parseTokenPublicKey(request.to, 'to');
+			if (fromToken.comparePublicKey(toToken)) {
+				throw(new KeetaAnchorUserError('"from" and "to" must be different tokens'));
+			}
+
+			const fromTokenInfo = getSupportedToken(tokens, fromToken, 'from');
+			const toTokenInfo = getSupportedToken(tokens, toToken, 'to');
 
 			/**
 			 * Select which is the "affinity" token and which is the "converted" token.

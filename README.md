@@ -124,7 +124,9 @@ create a token and call it "BTC". `apps/api/src/utils/tokens.ts` lists the
 token addresses the anchor prices on each network, with the rate table code
 and decimal places of each. A request for any other token is refused, and the
 service metadata advertises only the listed tokens. Add a token there to
-price it.
+price it. The handler also refuses a request whose amount is not a positive
+integer or whose `from` and `to` are the same token, since the SDK does not
+check these.
 
 Quotes are valid for 60 seconds from when the anchor signs them;
 `createExchange` refuses an older quote.

@@ -172,6 +172,20 @@ describe('Server', async () => {
 			})
 		}
 	})
+	describe("Service metadata", ({ sequential: it }) => {
+		it("advertises each listed token against every other listed token, never itself", async () => {
+			const metadata = await server.serviceMetadata();
+			const listed = [...supportedTokens.keys()].sort();
+
+			expect(metadata.from.map(function(entry) { return(entry.currencyCodes); }).flat().sort()).toEqual(listed);
+			for (const entry of metadata.from) {
+				expect(entry.currencyCodes.length).toBe(1);
+				const [token] = entry.currencyCodes;
+				expect([...entry.to].sort()).toEqual(listed.filter(function(other) { return(other !== token); }));
+			}
+		});
+	});
+
 	describe("Invalid estimate requests", ({ sequential: it }) => {
 		const usd = tokens.USD.publicKeyString.get();
 		const eur = tokens.EUR.publicKeyString.get();
@@ -186,6 +200,7 @@ describe('Server', async () => {
 			// Rejected by the SDK's type check before the handler runs
 			{ title: "truncated from key", request: { from: "keeta_a", to: eur, amount: "1", affinity: "from" }, error: /Validation error on fields from/ },
 			{ title: "non-token from key", request: { from: KeetaNet.lib.Account.fromSeed(KeetaNet.lib.Account.generateRandomSeed(), 0).publicKeyString.get(), to: eur, amount: "1", affinity: "from" }, error: /Validation error on fields from/ },
+			{ title: "same token on both sides", request: { from: usd, to: usd, amount: "100", affinity: "from" }, error: /must be different tokens/ },
 			{ title: "currency missing from the rate table", request: { from: tokens.JPY.publicKeyString.get(), to: eur, amount: "100", affinity: "from" }, error: /Currency not supported: JPY/ },
 			// Named "BTC" on chain, but only listed addresses are priced
 			{ title: "unlisted token named after a listed currency (from)", request: { from: tokens.UNLISTED_BTC.publicKeyString.get(), to: usd, amount: "100000000", affinity: "from" }, error: /Token in "from" is not supported/ },

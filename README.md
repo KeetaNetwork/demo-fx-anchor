@@ -24,6 +24,8 @@ quote and taking the best one. Read the
 - **Both affinities**: the amount can be what the user sends (`from`) or what
   they receive (`to`).
 - **Precision handling** between tokens with different decimal places.
+- **Signed service metadata** at `GET /serviceMetadata`, which a resolver
+  can link to instead of copying the anchor's entry.
 - **Zero fees** for demonstration.
 - **Deployable** to Google Cloud Run with Pulumi, through
   [`@keetanetwork/pulumi-components`](https://www.npmjs.com/package/@keetanetwork/pulumi-components).
@@ -47,6 +49,7 @@ The server connects to the Keeta test network and listens on port 8080.
 | --------------- | ----------------------------------------- | -------- | ------- |
 | `APP_SEED`      | Seed of the Keeta Network account that signs quotes and holds the liquidity | Yes | - |
 | `PORT`          | HTTP server port                          | No       | `8080`  |
+| `APP_URL`       | Public base URL of the server, used for the operation URLs in its service metadata | No | the local listening address |
 | `APP_LOG_LEVEL` | Logging level (`DEBUG`, `INFO`, `WARN`, `ERROR`) | No | `WARN` |
 
 ## Using it from an application

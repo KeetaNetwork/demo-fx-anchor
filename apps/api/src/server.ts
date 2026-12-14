@@ -16,11 +16,13 @@ import { getNetworkTokens } from "./utils/tokens";
  * @property port - Port number on which the HTTP server will listen (inherited from KeetaAnchorFXServerConfig)
  * @property logger - Optional logger instance for debugging and server operation logs (inherited from KeetaAnchorFXServerConfig)
  * @property tokens - Tokens to price, keyed by token public key. Defaults to the list for the userClient's network
+ * @property url - Public base URL of the server, used in its service metadata. Defaults to the local listening address
  */
 export interface ServerConfig extends Pick<KeetaAnchorFXServerConfig, 'port' | 'logger'> {
 	account: NonNullable<Parameters<typeof Anchor.KeetaNet.UserClient.fromNetwork>[1]>,
 	userClient: InstanceType<typeof Anchor.KeetaNet.UserClient>,
-	tokens?: SupportedTokens
+	tokens?: SupportedTokens,
+	url?: string
 }
 
 /**
@@ -35,6 +37,7 @@ export interface ServerConfig extends Pick<KeetaAnchorFXServerConfig, 'port' | '
  * @param config.port - Port number on which the HTTP server will listen
  * @param config.logger - Optional logger instance for debugging and logging server operations
  * @param config.tokens - Tokens to price, keyed by token public key (defaults to the list for the userClient's network)
+ * @param config.url - Public base URL used in the service metadata (defaults to the local listening address)
  * @returns A promise that resolves to the initialized and started KeetaNetFXAnchorHTTPServer instance
  *
  * @example
@@ -47,7 +50,7 @@ export interface ServerConfig extends Pick<KeetaAnchorFXServerConfig, 'port' | '
  * });
  * ```
  */
-export async function createServer({ account, userClient, port, logger, tokens }: ServerConfig) {
+export async function createServer({ account, userClient, port, logger, tokens, url }: ServerConfig) {
 	// Only these tokens are priced, matched by address
 	const supportedTokens = tokens ?? getNetworkTokens(userClient.config.networkAlias)
 
@@ -57,7 +60,11 @@ export async function createServer({ account, userClient, port, logger, tokens }
 		client: userClient,
 		quoteSigner: account,
 		port,
+		url,
 		logger,
+		// Serve signed metadata at GET /serviceMetadata, so a resolver can link to it
+		metadataSigner: account,
+		serviceMetadataEndpoint: { expose: true },
 		fx: createFXHandler({ userClient, logger, account, tokens: supportedTokens })
 	})
 

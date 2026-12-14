@@ -5,6 +5,9 @@ import { expectNonNullable, expectUserError, setup, setupResolver, supportedTest
 import { createServer } from './server';
 import { createFXHandler, QUOTE_MAX_AGE_MS } from './app';
 import * as Anchor from "@keetanetwork/anchor";
+import { verifyMetadataSignature } from '@keetanetwork/anchor/lib/anchor-metadata-server';
+import { assertSignableServiceMetadataOperations } from '@keetanetwork/anchor/lib/resolver.generated';
+import { assertHTTPSignedField } from '@keetanetwork/anchor/lib/http-server/common';
 
 const KeetaNet = Anchor.KeetaNet
 
@@ -182,6 +185,34 @@ describe('Server', async () => {
 				const [token] = entry.currencyCodes;
 				expect([...entry.to].sort()).toEqual(listed.filter(function(other) { return(other !== token); }));
 			}
+		});
+	});
+
+	describe("GET /serviceMetadata", () => {
+		it("serves the listed pairs and this server's operation URLs, signed by the anchor account", async () => {
+			const response = await fetch(new URL('/serviceMetadata', baseURL));
+			expect(response.status).toBe(200);
+			const body: unknown = await response.json();
+			if (typeof body !== 'object' || body === null || !('from' in body) || !('operations' in body) || !('account' in body) || !('signed' in body)) {
+				throw(new Error(`Unexpected service metadata: ${JSON.stringify(body)}`));
+			}
+
+			// The pairs match the token list
+			const served = await server.serviceMetadata();
+			expect(body.from).toEqual(served.from);
+			const listed = [...supportedTokens.keys()].sort();
+			expect(served.from.map(function(entry) { return(entry.currencyCodes); }).flat().sort()).toEqual(listed);
+
+			// Every operation points at this server
+			const operations = assertSignableServiceMetadataOperations(body.operations);
+			for (const operation of ['getEstimate', 'getQuote', 'createExchange', 'getExchangeStatus']) {
+				const operationURL = operations[operation];
+				expect(typeof operationURL === 'string' && operationURL.startsWith(baseURL)).toBe(true);
+			}
+
+			// Signed by the anchor account
+			expect(body.account).toBe(fxAccount.publicKeyString.get());
+			expect(await verifyMetadataSignature(fxAccount, { operations }, assertHTTPSignedField(body.signed))).toBe(true);
 		});
 	});
 

@@ -22,6 +22,7 @@ do-dev-server: node_modules
 	./utils/start-dev-server.ts
 
 do-lint: node_modules
+	$(MAKE) -C apps/api node_modules
 	npm run eslint -- --config .eslint.config.mjs
 
 # 

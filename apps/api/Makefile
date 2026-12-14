@@ -13,6 +13,7 @@ help:
 	@echo "  distclean     - Removes all build artifacts and dependencies"
 
 test: node_modules
+	npm run tsc -- --noEmit
 	npm run vitest -- --run
 
 do-dev-server: node_modules

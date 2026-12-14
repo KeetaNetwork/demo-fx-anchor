@@ -1,4 +1,4 @@
-import { describe, expect, afterEach } from 'vitest';
+import { describe, expect, afterEach, it } from 'vitest';
 import { Log as Logger } from '@keetanetwork/anchor/lib/log';
 import { LogTargetConsole } from '@keetanetwork/anchor/lib/log/target_console';
 import { expectNonNullable, setup, setupResolver, supportedTestTokens } from './utils/testing';
@@ -49,9 +49,8 @@ describe('Server', async () => {
 		logger.unregisterTarget(targetID);
 	})
 
-	describe("FX Client", ({ sequential }) => {
-		// Run tests in sequence to avoid problems with head block.
-		const it = sequential
+	// Tests in a file run one at a time, which the shared head blocks need
+	describe("FX Client", () => {
 
 		// Create a dummy user account for testing
 		const userAccount = KeetaNet.lib.Account.fromSeed(KeetaNet.lib.Account.generateRandomSeed(), 0);
@@ -172,7 +171,7 @@ describe('Server', async () => {
 			})
 		}
 	})
-	describe("Service metadata", ({ sequential: it }) => {
+	describe("Service metadata", () => {
 		it("advertises each listed token against every other listed token, never itself", async () => {
 			const metadata = await server.serviceMetadata();
 			const listed = [...supportedTokens.keys()].sort();
@@ -186,7 +185,7 @@ describe('Server', async () => {
 		});
 	});
 
-	describe("Invalid estimate requests", ({ sequential: it }) => {
+	describe("Invalid estimate requests", () => {
 		const usd = tokens.USD.publicKeyString.get();
 		const eur = tokens.EUR.publicKeyString.get();
 		const badChecksum = `${usd.slice(0, -1)}${usd.endsWith('a') ? 'b' : 'a'}`;
@@ -244,7 +243,7 @@ describe('Server', async () => {
 		});
 	});
 
-	describe("Quote expiry", ({ sequential: it }) => {
+	describe("Quote expiry", () => {
 		const userAccount = KeetaNet.lib.Account.fromSeed(KeetaNet.lib.Account.generateRandomSeed(), 0);
 		const userClient = KeetaNet.UserClient.fromNetwork('test', userAccount);
 		const USER_USD = 1_000_00n; // 1,000.00

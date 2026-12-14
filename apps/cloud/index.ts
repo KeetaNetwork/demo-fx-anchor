@@ -168,6 +168,9 @@ export class KeetaNetDemoFXProvider extends pulumi.ComponentResource {
 								}
 								return(seed);
 							})
+						}, {
+							name: "APP_URL",
+							value: pulumi.interpolate`https://${this.config.domain}`
 						}]
 					}]
 				}

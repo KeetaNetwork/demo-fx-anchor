@@ -17,9 +17,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-        with:
-          # We need to fetch the parent branch information for SonarCloud
-          fetch-depth: 0
 
       - name: Read Node Version
         run: echo "NODE_VERSION=$(jq -crM .engines.node < package.json)" >> $GITHUB_OUTPUT

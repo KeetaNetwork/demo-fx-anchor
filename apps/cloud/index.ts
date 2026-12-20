@@ -77,6 +77,12 @@ interface KeetaNetDemoFXProviderArgs {
 		 */
 		build: {
 			/**
+			 * The base image for every Docker build stage, passed as the NODE_IMAGE
+			 * build argument; the Dockerfile has no default
+			 */
+			nodeImage: pulumi.Input<string>;
+
+			/**
 			 * The directory to use for the Docker image build
 			 */
 			directory?: string;
@@ -91,11 +97,6 @@ interface KeetaNetDemoFXProviderArgs {
 			 */
 			dockerOptions?: Pick<DockerRemoteImageArgs, 'serviceAccount' | 'bucket' | 'provider' | 'registryUrl'>;
 		};
-
-		/**
-		 * Node image to use for the Docker build
-		 */
-		nodeImage?: pulumi.Input<string>;
 	}
 }
 
@@ -121,10 +122,9 @@ export class KeetaNetDemoFXProvider extends pulumi.ComponentResource {
 		 */
 		this.buildDirectory = this.config.image.build.directory ?? path.join(scriptDir, '../api');
 
-		const buildArgs: { [key: string]: pulumi.Input<string> } = {}
-		if (this.config.image.nodeImage) {
-			buildArgs.NODE_IMAGE = this.config.image.nodeImage;
-		}
+		const buildArgs: { [key: string]: pulumi.Input<string> } = {
+			NODE_IMAGE: this.config.image.build.nodeImage
+		};
 
 		// Image build configuration
 		let imageConfig: ConstructorParameters<typeof components.docker.DockerImage>[1] = {

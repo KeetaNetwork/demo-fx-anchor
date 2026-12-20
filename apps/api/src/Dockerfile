@@ -1,4 +1,5 @@
-ARG NODE_IMAGE=us-central1-docker.pkg.dev/mimetic-algebra-344104/keeta/nodejs-base-24@sha256:35dad0b86faf6f794c3457cee95711ad346ed90ae028b3de8af0364f1d1dbe45
+# The base image has no default: the cloud component passes its required nodeImage option as NODE_IMAGE
+ARG NODE_IMAGE
 FROM ${NODE_IMAGE} AS base
 
 # 

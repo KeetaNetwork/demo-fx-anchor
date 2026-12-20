@@ -31,6 +31,8 @@ new KeetaNetDemoFXProvider(`demo-fx-provider-${deploymentName}`, {
 			bindPermissions: true
 		},
 		build: {
+			// The nodejs-base-24 image the Dockerfile used as its default before NODE_IMAGE became required
+			nodeImage: 'us-central1-docker.pkg.dev/mimetic-algebra-344104/keeta/nodejs-base-24@sha256:35dad0b86faf6f794c3457cee95711ad346ed90ae028b3de8af0364f1d1dbe45',
 			githubSha
 		}
 	},

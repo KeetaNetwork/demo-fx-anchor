@@ -32,7 +32,7 @@ quote and taking the best one. Read the
 
 ## Quick start
 
-Requires Node.js 24.22.2 (see `.nvmrc`).
+Requires Node.js 24.24.0 (see `.nvmrc`).
 
 ```bash
 git clone https://github.com/KeetaNetwork/demo-fx-anchor.git
